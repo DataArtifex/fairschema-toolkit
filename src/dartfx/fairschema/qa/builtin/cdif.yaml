@@ -1,0 +1,134 @@
+profile:
+  id: cdif
+  name: CDIF v1.1 Interoperability Profile
+  description: Rigorous readiness checks aligned with Cross-Domain Interoperability Framework (CDIF v1.1) profiles.
+  version: "1.0"
+  target_standard: CDIF v1.1
+
+dimensions:
+  discovery: Discovery & Identification
+  context_provenance: Context, Provenance & Licensing
+  data_dictionary: Data Dictionary Completeness
+  reuse_harmonization: Reuse & Harmonization ($defs)
+  interoperability: CDIF v1.1 Profile Alignment
+
+rules:
+  - id: cdif.required_id
+    dimension: discovery
+    scope: root
+    target: "$id"
+    rule: required
+    severity: error
+    message: "CDIF Discovery requires a canonical '$id' URI or persistent URN."
+    remediation: "Set a globally unique URI or urn:ddi:... identifier in root '$id'."
+
+  - id: cdif.required_title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "CDIF Discovery requires a dataset 'title' or 'fair:label'."
+    remediation: "Add a dataset title or multilingual 'fair:label'."
+
+  - id: cdif.required_description
+    dimension: discovery
+    scope: root
+    target: "description|fair:description"
+    rule: required
+    severity: warning
+    message: "CDIF Discovery recommends a full dataset 'description' or 'fair:description'."
+    remediation: "Provide a dataset description."
+
+  - id: cdif.required_license
+    dimension: context_provenance
+    scope: root
+    target: "fair:license|fair:licenseRef|license"
+    rule: required
+    severity: error
+    message: "CDIF Access/Discovery requires an explicit license ('fair:licenseRef' preferred)."
+    remediation: "Select an SPDX license URI (e.g. https://spdx.org/licenses/CC-BY-4.0)."
+
+  - id: cdif.required_contributors
+    dimension: context_provenance
+    scope: root
+    target: "fair:contributors"
+    rule: required
+    severity: error
+    message: "CDIF Provenance requires structured agent attribution via 'fair:contributors'."
+    remediation: "Add at least one contributor with role and ORCID/ROR URI."
+
+  - id: cdif.unit_type
+    dimension: interoperability
+    scope: root
+    target: "fair:unitType|fair:unitTypeRef"
+    rule: required
+    severity: warning
+    message: "CDIF Data Structure expects 'fair:unitType' (observation unit, e.g. Person, Household)."
+    remediation: "Declare what entity one record represents in 'fair:unitType'."
+
+  - id: cdif.universe
+    dimension: interoperability
+    scope: root
+    target: "fair:universe|fair:universeRef"
+    rule: recommended
+    severity: warning
+    message: "CDIF Population Bounds recommends declaring 'fair:universe' / 'fair:universeRef'."
+    remediation: "Specify the target universe or population eligible for inclusion."
+
+  - id: cdif.temporal_coverage
+    dimension: interoperability
+    scope: root
+    target: "fair:temporalCoverage|fair:temporalCoverageRef"
+    rule: recommended
+    severity: warning
+    message: "CDIF Discovery recommends 'fair:temporalCoverage' (start/end dates)."
+    remediation: "Add ISO-8601 start and end dates under 'fair:temporalCoverage'."
+
+  - id: cdif.spatial_coverage
+    dimension: interoperability
+    scope: root
+    target: "fair:spatialCoverage|fair:spatialCoverageRef"
+    rule: recommended
+    severity: warning
+    message: "CDIF Discovery recommends 'fair:spatialCoverage' or 'fair:spatialCoverageRef'."
+    remediation: "Add a geographic area name or GeoNames/NUTS URI."
+
+  - id: cdif.dictionary_label_coverage
+    dimension: data_dictionary
+    scope: property
+    target: "title|fair:label"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "CDIF Data Description requires every variable to carry a 'title' or 'fair:label'."
+    remediation: "Fill in 'title' or 'fair:label' on all variables."
+
+  - id: cdif.dictionary_type_coverage
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "Variable lacks a JSON Schema 'type'."
+    remediation: "Assign an explicit 'type' or link to a typed '$defs' entry."
+
+  - id: cdif.coded_sentinel
+    dimension: interoperability
+    scope: property
+    target: "sentinel_explicit"
+    rule: coded_sentinel
+    when: coded
+    severity: warning
+    message: "Coded variable appears to include sentinel/missing codes without explicit 'fair:sentinel: true'."
+    remediation: "Mark missing/refused/unknown category options with 'fair:sentinel: true'."
+
+  - id: cdif.duplicate_inline_enums
+    dimension: reuse_harmonization
+    scope: schema
+    target: "codelist_reuse"
+    rule: no_inline_duplicate_enums
+    severity: warning
+    message: "Duplicate inline enum/oneOf lists should be consolidated into '#/$defs'."
+    remediation: "Use the Deduplication Assistant to promote shared code lists to '#/$defs'."

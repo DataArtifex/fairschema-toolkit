@@ -1,0 +1,106 @@
+profile:
+  id: ddi-l
+  name: DDI-Lifecycle (3.3 / 4.0) Export Readiness Profile
+  description: Enforces valid DDI URNs (agency, ID, version), Semantic Versioning, complete variable metadata, and normalized $defs schemes for DDI-Lifecycle export.
+  version: "1.0"
+  target_standard: DDI-Lifecycle 3.3 / 4.0
+
+dimensions:
+  identification: DDI URN, Agency & Versioning
+  context_provenance: Study Provenance & Universe
+  data_dictionary: Variable Schemes & Sentinels
+  reuse_harmonization: Reusable Schemes ($defs)
+
+rules:
+  - id: ddil.ddi_urn
+    dimension: identification
+    scope: root
+    target: "$id|fair:identifiers"
+    rule: ddi_urn
+    severity: error
+    message: "DDI-Lifecycle 3.3/4.0 requires a valid 'urn:ddi:<agency>:<id>:<version>' in '$id' or 'fair:identifiers'."
+    remediation: "Set a 3-part DDI URN (e.g. 'urn:ddi:org.example:study_01:1.0.0') in '$id' or 'fair:identifiers'."
+
+  - id: ddil.semver
+    dimension: identification
+    scope: root
+    target: "fair:version"
+    rule: semver
+    severity: warning
+    message: "DDI-Lifecycle versioning recommends a valid Semantic Version (MAJOR.MINOR.PATCH) in 'fair:version'."
+    remediation: "Set 'fair:version' to a SemVer string (e.g. '1.0.0')."
+
+  - id: ddil.required_title
+    dimension: identification
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "DDI-Lifecycle StudyUnit Citation requires a 'title' or 'fair:label'."
+    remediation: "Provide a dataset title or multilingual 'fair:label'."
+
+  - id: ddil.description
+    dimension: identification
+    scope: root
+    target: "description|fair:description"
+    rule: recommended
+    severity: warning
+    message: "DDI-Lifecycle StudyUnit recommends an abstract in 'description' or 'fair:description'."
+    remediation: "Add a dataset abstract in 'description' or 'fair:description'."
+
+  - id: ddil.contributors
+    dimension: context_provenance
+    scope: root
+    target: "fair:contributors"
+    rule: required
+    severity: warning
+    message: "DDI-Lifecycle Citation recommends recording creators/publishers in 'fair:contributors'."
+    remediation: "Add at least one contributor in 'fair:contributors'."
+
+  - id: ddil.universe
+    dimension: context_provenance
+    scope: root
+    target: "fair:universe|fair:universeRef"
+    rule: recommended
+    severity: warning
+    message: "DDI-Lifecycle ConceptualComponent recommends declaring 'fair:universe' or 'fair:universeRef'."
+    remediation: "Specify the target universe eligible for the study."
+
+  - id: ddil.var_label_100
+    dimension: data_dictionary
+    scope: property
+    target: "title|fair:label"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "DDI-Lifecycle VariableScheme requires every variable to carry a 'title' or 'fair:label'."
+    remediation: "Add 'title' or 'fair:label' to all variables."
+
+  - id: ddil.var_type_100
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "DDI-Lifecycle ValueRepresentation requires every variable to resolve to a JSON Schema 'type'."
+    remediation: "Assign 'type' directly or via '$ref'."
+
+  - id: ddil.coded_sentinel
+    dimension: data_dictionary
+    scope: property
+    target: "sentinel_explicit"
+    rule: coded_sentinel
+    when: coded
+    severity: warning
+    message: "Coded variable appears to include missing/refused values without 'fair:sentinel: true' (needed for isMissing='true')."
+    remediation: "Mark missing category options with 'fair:sentinel: true'."
+
+  - id: ddil.duplicate_inline_enums
+    dimension: reuse_harmonization
+    scope: schema
+    target: "codelist_reuse"
+    rule: no_inline_duplicate_enums
+    severity: error
+    message: "DDI-Lifecycle stores reusable CodeListSchemes; extract duplicate inline code lists into '#/$defs'."
+    remediation: "Harmonize repeated inline code lists into '#/$defs' and link via '$ref'."

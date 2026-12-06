@@ -1,0 +1,116 @@
+profile:
+  id: croissant
+  name: MLCommons Croissant 1.1 Export Readiness Profile
+  description: Validates dataset description, SPDX license, contributor attribution, FileObject distributions, and RecordSet field types for Croissant 1.1 export.
+  version: "1.0"
+  target_standard: MLCommons Croissant 1.1
+
+dimensions:
+  discovery: Dataset Discovery & Identity
+  provenance_licensing: Licensing & Creator Provenance
+  distributions: FileObject Distributions & Checksums
+  record_set: RecordSet & Field Definitions
+
+rules:
+  - id: croissant.required_title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "MLCommons Croissant requires a dataset name ('title' or 'fair:label')."
+    remediation: "Set root 'title' or 'fair:label'."
+
+  - id: croissant.required_description
+    dimension: discovery
+    scope: root
+    target: "description|fair:description"
+    rule: required
+    severity: error
+    message: "MLCommons Croissant requires a dataset description ('description' or 'fair:description')."
+    remediation: "Provide a dataset summary in root 'description' or 'fair:description'."
+
+  - id: croissant.valid_id
+    dimension: discovery
+    scope: root
+    target: "$id"
+    rule: valid_uri
+    severity: warning
+    message: "Croissant recommends a canonical persistent URI in '$id'."
+    remediation: "Set a valid HTTP URI or URN in root '$id'."
+
+  - id: croissant.required_license
+    dimension: provenance_licensing
+    scope: root
+    target: "fair:licenseRef|fair:license|license"
+    rule: required
+    severity: error
+    message: "MLCommons Croissant requires an explicit license ('fair:licenseRef' SPDX URI recommended)."
+    remediation: "Add an SPDX license URI in 'fair:licenseRef'."
+
+  - id: croissant.contributors
+    dimension: provenance_licensing
+    scope: root
+    target: "fair:contributors"
+    rule: required
+    severity: warning
+    message: "Croissant recommends recording dataset creators/publishers in 'fair:contributors'."
+    remediation: "Add at least one contributor in 'fair:contributors'."
+
+  - id: croissant.version
+    dimension: provenance_licensing
+    scope: root
+    target: "fair:version"
+    rule: semver
+    severity: warning
+    message: "Croissant recommends a Semantic Version (e.g. '1.0.0') in 'fair:version'."
+    remediation: "Specify 'fair:version' following SemVer."
+
+  - id: croissant.links_distribution
+    dimension: distributions
+    scope: root
+    target: "links_distribution"
+    rule: links_have_distribution
+    severity: error
+    message: "Croissant cr:FileObject requires at least one distribution link in 'links' (rel='enclosure'|'datafile'|'alternate') with 'href' and 'targetMediaType'."
+    remediation: "Add a downloadable distribution entry to root 'links' with 'href', 'rel', and 'targetMediaType'."
+
+  - id: croissant.links_checksum
+    dimension: distributions
+    scope: root
+    target: "links_checksum"
+    rule: links_have_checksum
+    when: has_links
+    severity: warning
+    message: "Croissant FileObject recommends a SHA256 'fair:checksum' on downloadable files."
+    remediation: "Attach 'fair:checksum' to downloadable distribution links."
+
+  - id: croissant.var_type_100
+    dimension: record_set
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "Croissant cr:Field requires every property to resolve to an explicit JSON Schema 'type' for cr:dataType mapping."
+    remediation: "Define 'type' directly or via '$ref'."
+
+  - id: croissant.var_description_100
+    dimension: record_set
+    scope: property
+    target: "description|fair:description|fair:label"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "Croissant cr:Field expects a human-readable description or label for every field."
+    remediation: "Add 'description', 'fair:description', or 'fair:label' to all variables."
+
+  - id: croissant.coded_sentinel
+    dimension: record_set
+    scope: property
+    target: "sentinel_explicit"
+    rule: coded_sentinel
+    when: coded
+    severity: warning
+    message: "Coded variable appears to include sentinel/missing codes without 'fair:sentinel: true', risking ML training distortion."
+    remediation: "Mark missing/refused codes with 'fair:sentinel: true'."

@@ -1,0 +1,103 @@
+profile:
+  id: dcat
+  name: W3C DCAT 3.0 / DCAT-AP Export Readiness Profile
+  description: Validates persistent URIs, multilingual discovery metadata, spatial/temporal bounds, publisher/license terms, and distributions for DCAT 3.0 / DCAT-AP export.
+  version: "1.0"
+  target_standard: W3C DCAT 3.0 / DCAT-AP
+
+dimensions:
+  discovery: Catalog Discovery & Coverage
+  provenance_licensing: Publisher, Version & Rights
+  distributions: Distributions & Data Services
+
+rules:
+  - id: dcat.valid_id
+    dimension: discovery
+    scope: root
+    target: "$id"
+    rule: valid_uri
+    severity: error
+    message: "W3C DCAT 3.0 requires a valid persistent HTTP URI or URN in '$id'."
+    remediation: "Set a persistent URI (e.g. DOI, w3id, or URN) in root '$id'."
+
+  - id: dcat.required_title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "DCAT Dataset requires 'dct:title' ('title' or 'fair:label')."
+    remediation: "Set root 'title' or multilingual 'fair:label'."
+
+  - id: dcat.required_description
+    dimension: discovery
+    scope: root
+    target: "description|fair:description"
+    rule: required
+    severity: error
+    message: "DCAT Dataset requires 'dct:description' ('description' or 'fair:description')."
+    remediation: "Provide a dataset description in root 'description' or 'fair:description'."
+
+  - id: dcat.spatial_coverage
+    dimension: discovery
+    scope: root
+    target: "fair:spatialCoverage|fair:spatialCoverageRef"
+    rule: recommended
+    severity: warning
+    message: "DCAT-AP recommends declaring 'dct:spatial' ('fair:spatialCoverage' or 'fair:spatialCoverageRef')."
+    remediation: "Add a geographic area name or NUTS/GeoNames URI."
+
+  - id: dcat.temporal_coverage
+    dimension: discovery
+    scope: root
+    target: "fair:temporalCoverage|fair:temporalCoverageRef"
+    rule: recommended
+    severity: warning
+    message: "DCAT-AP recommends declaring 'dct:temporal' ('fair:temporalCoverage')."
+    remediation: "Add ISO-8601 start/end dates under 'fair:temporalCoverage'."
+
+  - id: dcat.required_license
+    dimension: provenance_licensing
+    scope: root
+    target: "fair:licenseRef|fair:license|license"
+    rule: required
+    severity: error
+    message: "DCAT-AP requires an explicit license ('fair:licenseRef' SPDX URI recommended)."
+    remediation: "Add an SPDX license URI in 'fair:licenseRef'."
+
+  - id: dcat.required_publisher
+    dimension: provenance_licensing
+    scope: root
+    target: "fair:contributors|fair:provider|fair:providerRef"
+    rule: required
+    severity: error
+    message: "DCAT-AP requires a publisher or creator attribution in 'fair:contributors'."
+    remediation: "Add at least one organization or person in 'fair:contributors'."
+
+  - id: dcat.semver
+    dimension: provenance_licensing
+    scope: root
+    target: "fair:version"
+    rule: semver
+    severity: warning
+    message: "DCAT 3.0 recommends a Semantic Version in 'fair:version' ('dcat:version')."
+    remediation: "Specify a SemVer string in 'fair:version'."
+
+  - id: dcat.links_distribution
+    dimension: distributions
+    scope: root
+    target: "links_distribution"
+    rule: links_have_distribution
+    severity: warning
+    message: "DCAT expects at least one 'dcat:Distribution' or 'dcat:DataService' entry in 'links' with 'href' and 'targetMediaType'."
+    remediation: "Add a distribution or service link in root 'links'."
+
+  - id: dcat.links_checksum
+    dimension: distributions
+    scope: root
+    target: "links_checksum"
+    rule: links_have_checksum
+    when: has_links
+    severity: warning
+    message: "DCAT Distribution recommends 'spdx:checksum' ('fair:checksum') on downloadable files."
+    remediation: "Attach SHA256 'fair:checksum' to downloadable distribution links."

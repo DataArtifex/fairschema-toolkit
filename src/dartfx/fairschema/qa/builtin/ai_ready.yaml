@@ -1,0 +1,89 @@
+profile:
+  id: ai-ready
+  name: AI Agent & MCP Readiness Profile
+  description: Ensures unambiguous schemas, complete variable descriptions, explicit sentinel flags, and training lineage.
+  version: "1.0"
+  target_standard: MCP & AI Training Provenance
+
+dimensions:
+  discovery: Discovery & Identification
+  context_provenance: Training Lineage & Licensing
+  data_dictionary: Agent Actionability & Semantics
+  reuse_harmonization: Reuse & Harmonization ($defs)
+
+rules:
+  - id: ai.required_title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "AI tools require a clear root 'title' or 'fair:label'."
+    remediation: "Set root 'title' or 'fair:label'."
+
+  - id: ai.required_license_ref
+    dimension: context_provenance
+    scope: root
+    target: "fair:licenseRef|fair:license|license"
+    rule: required
+    severity: error
+    message: "AI training/usage compliance requires an explicit license ('fair:licenseRef' recommended)."
+    remediation: "Add an SPDX license URI in 'fair:licenseRef'."
+
+  - id: ai.required_contributors
+    dimension: context_provenance
+    scope: root
+    target: "fair:contributors"
+    rule: required
+    severity: warning
+    message: "AI provenance requires recording data creators/providers in 'fair:contributors'."
+    remediation: "Record at least one contributor in 'fair:contributors'."
+
+  - id: ai.links_checksum
+    dimension: context_provenance
+    scope: root
+    target: "links_checksum"
+    rule: links_have_checksum
+    when: has_links
+    severity: warning
+    message: "Distribution link lacks a cryptographic checksum ('fair:checksum')."
+    remediation: "Attach SHA256 'fair:checksum' to downloadable distribution links."
+
+  - id: ai.variable_type_100
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "AI agents require every property to resolve to an explicit JSON Schema 'type'."
+    remediation: "Define 'type' directly or via '$ref'."
+
+  - id: ai.variable_description_100
+    dimension: data_dictionary
+    scope: property
+    target: "description|fair:description|fair:label"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "Variable lacks natural-language context ('description', 'fair:description', or 'fair:label') for LLM tool calling."
+    remediation: "Provide a clear semantic description or label for every variable."
+
+  - id: ai.coded_sentinel_explicit
+    dimension: data_dictionary
+    scope: property
+    target: "sentinel_explicit"
+    rule: coded_sentinel
+    when: coded
+    severity: warning
+    message: "Potential sentinel/missing code lacks 'fair:sentinel: true', risking AI miscalculation."
+    remediation: "Mark missing/DK/refused codes with 'fair:sentinel: true'."
+
+  - id: ai.duplicate_inline_enums
+    dimension: reuse_harmonization
+    scope: schema
+    target: "codelist_reuse"
+    rule: no_inline_duplicate_enums
+    severity: warning
+    message: "Repeated inline code lists bloat context windows; extract to '#/$defs'."
+    remediation: "Harmonize repeated inline code lists into shared '#/$defs' definitions."

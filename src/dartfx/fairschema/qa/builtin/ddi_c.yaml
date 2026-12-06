@@ -1,0 +1,106 @@
+profile:
+  id: ddi-c
+  name: DDI-Codebook 2.6 Export Readiness Profile
+  description: Validates identity, study-level metadata, variable types/labels, sentinel flags, and codelist reuse for DDI-Codebook 2.6 XML export.
+  version: "1.0"
+  target_standard: DDI-Codebook 2.6
+
+dimensions:
+  discovery: Discovery & DDI Identification
+  context_provenance: Study Context, Provenance & Licensing
+  data_dictionary: Variable Dictionary & Sentinels
+  reuse_harmonization: Reuse & Harmonization ($defs)
+
+rules:
+  - id: ddic.required_title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "DDI-Codebook requires a study title ('title' or 'fair:label' for <titl>)."
+    remediation: "Set root 'title' or multilingual 'fair:label'."
+
+  - id: ddic.ddi_urn
+    dimension: discovery
+    scope: root
+    target: "$id|fair:identifiers"
+    rule: ddi_urn
+    severity: warning
+    message: "Schema lacks a valid 'urn:ddi:<agency>:<id>:<version>' in '$id' or 'fair:identifiers'; fallback agency/identifier will be synthesized."
+    remediation: "Set a valid DDI URN (e.g. 'urn:ddi:org.example:study_01:1.0.0') in '$id' or 'fair:identifiers'."
+
+  - id: ddic.required_description
+    dimension: discovery
+    scope: root
+    target: "description|fair:description"
+    rule: recommended
+    severity: warning
+    message: "DDI-Codebook recommends a study abstract in 'description' or 'fair:description'."
+    remediation: "Provide a study abstract in root 'description' or 'fair:description'."
+
+  - id: ddic.version
+    dimension: context_provenance
+    scope: root
+    target: "fair:version"
+    rule: semver
+    severity: warning
+    message: "DDI-Codebook <verStmt> recommends a Semantic Version (e.g. '1.0.0') in 'fair:version'."
+    remediation: "Set 'fair:version' to a SemVer string or object with 'identifier'."
+
+  - id: ddic.license
+    dimension: context_provenance
+    scope: root
+    target: "fair:license|fair:licenseRef|license"
+    rule: recommended
+    severity: warning
+    message: "DDI-Codebook <dataAccs> recommends specifying 'fair:license' or 'fair:licenseRef'."
+    remediation: "Add an SPDX license identifier or URI in 'fair:licenseRef'."
+
+  - id: ddic.contributors
+    dimension: context_provenance
+    scope: root
+    target: "fair:contributors|fair:provider|fair:providerRef"
+    rule: recommended
+    severity: warning
+    message: "DDI-Codebook <rspStmt>/<prodStmt> recommends recording creators or producers in 'fair:contributors'."
+    remediation: "Add at least one contributor with 'name' and 'role' in 'fair:contributors'."
+
+  - id: ddic.var_label_100
+    dimension: data_dictionary
+    scope: property
+    target: "title|fair:label"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "DDI-Codebook expects every variable to carry a label ('title' or 'fair:label' for <labl>)."
+    remediation: "Provide 'title' or 'fair:label' on all variables."
+
+  - id: ddic.var_type_100
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "DDI-Codebook <varFormat> requires every variable to resolve to a JSON Schema 'type'."
+    remediation: "Assign 'type' directly or via '$ref'."
+
+  - id: ddic.coded_sentinel
+    dimension: data_dictionary
+    scope: property
+    target: "sentinel_explicit"
+    rule: coded_sentinel
+    when: coded
+    severity: warning
+    message: "Coded variable appears to include missing/refused values without 'fair:sentinel: true' (needed for missing='Y')."
+    remediation: "Mark missing category options with 'fair:sentinel: true'."
+
+  - id: ddic.duplicate_inline_enums
+    dimension: reuse_harmonization
+    scope: schema
+    target: "codelist_reuse"
+    rule: no_inline_duplicate_enums
+    severity: warning
+    message: "Duplicate inline enum/oneOf code lists should be consolidated into '#/$defs'."
+    remediation: "Promote shared code lists into '#/$defs' and reference them via '$ref'."

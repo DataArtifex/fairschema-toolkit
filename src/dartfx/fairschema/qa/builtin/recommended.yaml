@@ -1,0 +1,126 @@
+profile:
+  id: recommended
+  name: FAIR Data Stewardship Best Practices
+  description: Balanced baseline checks for discovery metadata, context/licensing, variable documentation, and $defs reuse.
+  version: "1.0"
+  target_standard: FAIR Data JSON Schema
+
+dimensions:
+  discovery: Discovery & Identification
+  context_provenance: Context, Provenance & Licensing
+  data_dictionary: Data Dictionary Completeness
+  reuse_harmonization: Reuse & Harmonization ($defs)
+
+rules:
+  - id: discovery.missing_id
+    dimension: discovery
+    scope: root
+    target: "$id"
+    rule: recommended
+    severity: warning
+    message: "Schema lacks a canonical '$id' URI or URN."
+    remediation: "Set a persistent URI or urn:ddi:... identifier in root '$id'."
+
+  - id: discovery.missing_title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "Schema lacks a root 'title' or 'fair:label'."
+    remediation: "Provide a descriptive dataset title or multilingual 'fair:label'."
+
+  - id: discovery.missing_description
+    dimension: discovery
+    scope: root
+    target: "description|fair:description"
+    rule: recommended
+    severity: warning
+    message: "Schema lacks a root 'description' or 'fair:description'."
+    remediation: "Add an abstract or dataset summary in 'description' or 'fair:description'."
+
+  - id: context.missing_version
+    dimension: context_provenance
+    scope: root
+    target: "fair:version"
+    rule: recommended
+    severity: warning
+    message: "Dataset version ('fair:version') is not specified."
+    remediation: "Specify a Semantic Version (e.g. '1.0.0') in 'fair:version'."
+
+  - id: context.missing_license
+    dimension: context_provenance
+    scope: root
+    target: "fair:license|fair:licenseRef|license"
+    rule: recommended
+    severity: warning
+    message: "Dataset license ('fair:license' or 'fair:licenseRef') is missing."
+    remediation: "Specify an SPDX license name and URI (e.g. CC-BY-4.0)."
+
+  - id: context.missing_contributors
+    dimension: context_provenance
+    scope: root
+    target: "fair:contributors|fair:provider|fair:providerRef"
+    rule: recommended
+    severity: warning
+    message: "No contributors or provider attribution recorded ('fair:contributors')."
+    remediation: "Add at least one author, creator, or steward in 'fair:contributors'."
+
+  - id: dictionary.label_coverage
+    dimension: data_dictionary
+    scope: property
+    target: "title|fair:label"
+    rule: min_coverage
+    min_coverage: 90.0
+    severity: warning
+    message: "Variable lacks a human-readable 'title' or 'fair:label'."
+    remediation: "Document variable labels in the Data Dictionary perspective."
+
+  - id: dictionary.description_coverage
+    dimension: data_dictionary
+    scope: property
+    target: "description|fair:description"
+    rule: min_coverage
+    min_coverage: 80.0
+    severity: info
+    message: "Variable lacks a 'description' or 'fair:description'."
+    remediation: "Add a concise definition describing what this variable captures."
+
+  - id: dictionary.type_coverage
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "Variable does not declare a JSON Schema 'type' (either directly or via '$ref')."
+    remediation: "Assign an explicit JSON Schema 'type' or link to a typed '$defs' definition."
+
+  - id: dictionary.concept_coverage
+    dimension: data_dictionary
+    scope: property
+    target: "fair:concept|fair:conceptRef|fair:conceptualVariableRef"
+    rule: min_coverage
+    min_coverage: 50.0
+    severity: info
+    message: "Variable lacks semantic concept linkage ('fair:concept' or 'fair:conceptRef')."
+    remediation: "Link a domain concept name or Wikidata/SKOS URI."
+
+  - id: dictionary.numeric_unit
+    dimension: data_dictionary
+    scope: property
+    target: "fair:measurementUnit|fair:measurementUnitRef|fair:unit"
+    rule: numeric_unit
+    when: numeric
+    severity: info
+    message: "Numeric variable lacks a measurement unit ('fair:measurementUnit' / 'Ref')."
+    remediation: "Specify a QUDT unit or unit string if the variable measures a physical/quantitative magnitude."
+
+  - id: reuse.duplicate_inline_enums
+    dimension: reuse_harmonization
+    scope: schema
+    target: "codelist_reuse"
+    rule: no_inline_duplicate_enums
+    severity: warning
+    message: "Duplicate inline enum/oneOf code lists detected across variables."
+    remediation: "Extract shared code lists into '#/$defs' and reference them via '$ref'."

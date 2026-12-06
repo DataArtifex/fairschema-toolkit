@@ -1,0 +1,125 @@
+profile:
+  id: ddi-cdi
+  name: DDI-CDI 1.0 Export Readiness Profile
+  description: Validates canonical URIs/URNs, structure types, unit types, physical units, sentinels, and variable cascade readiness for DDI-CDI 1.0 RDF export.
+  version: "1.0"
+  target_standard: DDI-CDI 1.0
+
+dimensions:
+  identification: URIs, DDI URNs & Versioning
+  structure_cascade: Data Structure, UnitType & Bounds
+  data_dictionary: Instance Variables, Units & Sentinels
+  reuse_harmonization: Value Domain Reuse ($defs)
+
+rules:
+  - id: ddicdi.valid_id
+    dimension: identification
+    scope: root
+    target: "$id"
+    rule: valid_uri
+    severity: error
+    message: "DDI-CDI 1.0 RDF requires a valid canonical URI or 'urn:ddi:...' in '$id'."
+    remediation: "Set a persistent HTTP URI or 'urn:ddi:<agency>:<id>:<version>' in root '$id'."
+
+  - id: ddicdi.ddi_urn
+    dimension: identification
+    scope: root
+    target: "$id|fair:identifiers"
+    rule: ddi_urn
+    severity: warning
+    message: "DDI-CDI recommends a 'urn:ddi:<agency>:<id>:<version>' in '$id' or 'fair:identifiers' for deterministic resource identifiers."
+    remediation: "Include a 3-part 'urn:ddi:<agency>:<id>:<version>' in '$id' or 'fair:identifiers'."
+
+  - id: ddicdi.semver
+    dimension: identification
+    scope: root
+    target: "fair:version"
+    rule: semver
+    severity: warning
+    message: "DDI-CDI recommends Semantic Versioning (MAJOR.MINOR.PATCH) in 'fair:version'."
+    remediation: "Set 'fair:version' to a SemVer string (e.g. '1.0.0')."
+
+  - id: ddicdi.required_title
+    dimension: identification
+    scope: root
+    target: "title|fair:label"
+    rule: required
+    severity: error
+    message: "DDI-CDI DataSet requires a 'title' or 'fair:label'."
+    remediation: "Set root 'title' or 'fair:label'."
+
+  - id: ddicdi.structure_type
+    dimension: structure_cascade
+    scope: root
+    target: "fair:structureType"
+    rule: recommended
+    severity: warning
+    message: "DDI-CDI recommends declaring 'fair:structureType' ('wide', 'long', 'dimensional', or 'key-value')."
+    remediation: "Set 'fair:structureType' at the schema root."
+
+  - id: ddicdi.unit_type
+    dimension: structure_cascade
+    scope: root
+    target: "fair:unitType|fair:unitTypeRef"
+    rule: required
+    severity: warning
+    message: "DDI-CDI ConceptualVariable/UnitType expects 'fair:unitType' (e.g. 'Person', 'Household')."
+    remediation: "Declare the observation unit entity in 'fair:unitType'."
+
+  - id: ddicdi.universe
+    dimension: structure_cascade
+    scope: root
+    target: "fair:universe|fair:universeRef|fair:population|fair:populationRef"
+    rule: recommended
+    severity: warning
+    message: "DDI-CDI recommends declaring 'fair:universe' or 'fair:population' bounds."
+    remediation: "Specify 'fair:universe' or 'fair:population' at root or variable scope."
+
+  - id: ddicdi.var_type_100
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: error
+    message: "DDI-CDI InstanceVariable requires every variable to resolve to a JSON Schema 'type'."
+    remediation: "Define 'type' directly or via '$ref'."
+
+  - id: ddicdi.var_label_100
+    dimension: data_dictionary
+    scope: property
+    target: "title|fair:label"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "DDI-CDI InstanceVariable expects every variable to have a 'title' or 'fair:label'."
+    remediation: "Provide 'title' or 'fair:label' on all variables."
+
+  - id: ddicdi.numeric_unit
+    dimension: data_dictionary
+    scope: property
+    target: "fair:measurementUnit|fair:measurementUnitRef|fair:unit"
+    rule: numeric_unit
+    when: numeric
+    severity: warning
+    message: "Numeric variable lacks 'fair:measurementUnit' or 'fair:measurementUnitRef' for DDI-CDI simpleUnitOfMeasure."
+    remediation: "Specify a QUDT URI or unit string."
+
+  - id: ddicdi.coded_sentinel
+    dimension: data_dictionary
+    scope: property
+    target: "sentinel_explicit"
+    rule: coded_sentinel
+    when: coded
+    severity: warning
+    message: "Coded variable appears to include sentinel/missing codes without 'fair:sentinel: true' (needed for SentinelValueDomain)."
+    remediation: "Mark missing/refused category options with 'fair:sentinel: true'."
+
+  - id: ddicdi.duplicate_inline_enums
+    dimension: reuse_harmonization
+    scope: schema
+    target: "codelist_reuse"
+    rule: no_inline_duplicate_enums
+    severity: warning
+    message: "Duplicate inline code lists should be extracted to '#/$defs' for reusable ValueDomains."
+    remediation: "Promote repeated inline code lists to '#/$defs'."

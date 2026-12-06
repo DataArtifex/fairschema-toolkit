@@ -1,0 +1,30 @@
+profile:
+  id: schema
+  name: Minimal Baseline Schema Check
+  description: Minimal semantic checks requiring only core title and typed properties.
+  version: "1.0"
+  target_standard: JSON Schema Draft 2020-12
+
+dimensions:
+  discovery: Discovery & Identification
+  data_dictionary: Data Dictionary Completeness
+
+rules:
+  - id: schema.title
+    dimension: discovery
+    scope: root
+    target: "title|fair:label"
+    rule: recommended
+    severity: warning
+    message: "Schema lacks a root 'title' or 'fair:label'."
+    remediation: "Set a dataset title."
+
+  - id: schema.property_type
+    dimension: data_dictionary
+    scope: property
+    target: "type"
+    rule: min_coverage
+    min_coverage: 100.0
+    severity: warning
+    message: "Variable lacks an explicit JSON Schema 'type'."
+    remediation: "Specify 'type' or reference a typed definition via '$ref'."

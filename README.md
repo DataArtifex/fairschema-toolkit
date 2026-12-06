@@ -80,6 +80,8 @@ hatch run docs:build
 
 ## Usage
 
+### Core Schema Helpers
+
 ```python
 from dartfx.fairschema import (
     annotate_property,
@@ -98,6 +100,79 @@ property_schema = annotate_property(
     concept="Air Temperature",
 )
 ```
+
+### Seeding & Enriching `.fair.json` Schemas
+
+Install optional extras depending on metadata sources you want to ingest:
+
+```bash
+uv pip install "dartfx-fairschema[all]"   # installs dartfx-ddi and dartfx-qsv
+```
+
+Use the unified `dartfx-fairschema` CLI (`seed` auto-detects incoming flavor `csv` / `ddi-c` / `qsv` and automatically enriches if the target `.fair.json` already exists unless `--fresh` is passed):
+
+```bash
+# 1. Seed a FAIR schema directly from a CSV file (runs qsv index, stats, optional --moarstats, schema, frequency)
+dartfx-fairschema seed person.csv --agency org.example --version 1.0.0 --moarstats
+
+# 2. Seed a FAIR schema from an existing QSV bundle (links existing stats/frequencies without regenerating them)
+dartfx-fairschema seed survey.csv.schema.json --output survey.fair.json --agency fr.cdsp --version 1.0.0
+
+# 2. Enrich the same survey.fair.json with bilingual DDI-Codebook metadata, QA profile, and Polars stats/freq sidecars
+dartfx-fairschema seed survey.xml --output survey.fair.json --stats-format parquet --report all
+
+# 3. Inspect a generated .fair.json schema
+dartfx-fairschema inspect survey.fair.json
+
+# 4. Run Level 1 + Level 2 profile-based Quality Assurance (and stamp fair:quality)
+dartfx-fairschema qa survey.fair.json --profile recommended --update-schema --report md
+
+# 5. Export a .fair.json schema to DDI-Codebook 2.6, DDI-Lifecycle (3.3 / 4.0), or DDI-CDI 1.0
+dartfx-fairschema export survey.fair.json --flavor ddi-c -o survey.ddi-c.xml
+dartfx-fairschema export survey.fair.json --flavor ddi-l --ddi-version 3.3 -o survey.ddi-l.xml
+dartfx-fairschema export survey.fair.json --flavor ddi-l --ddi-version 4.0 --ddi-format json -o survey.ddi4.json
+dartfx-fairschema export survey.fair.json --flavor ddi-cdi --rdf-format turtle --validate-shacl -o survey.ddi-cdi.ttl
+```
+
+Or invoke seeding, QA, or DDI export programmatically from Python:
+
+```python
+from dartfx.fairschema import (
+    ExportFlavor,
+    ExportOptions,
+    SeedingOptions,
+    StatsExportFormat,
+    evaluate_fair_schema,
+    export_schema,
+    seed_schema,
+)
+
+schema, report = seed_schema(
+    "survey.xml",
+    output_path="survey.fair.json",
+    options=SeedingOptions(
+        agency="fr.cdsp",
+        version="1.0.0",
+        stats_format=StatsExportFormat.BOTH,
+        qa_profile="recommended",
+    ),
+)
+print(report.to_markdown())
+
+qa_report = evaluate_fair_schema(schema, profile="cdif", stamp_quality=True)
+print(qa_report.to_markdown())
+
+ddi_xml, export_report = export_schema(
+    schema,
+    output_path="survey.ddi-c.xml",
+    options=ExportOptions(flavor=ExportFlavor.DDI_CODEBOOK),
+)
+print(export_report.to_markdown())
+```
+
+### Multi-Specification Crosswalks (`dartfx-crosswalk`)
+
+For multi-specification conversions between `.fair.json` and DCAT, MLCommons Croissant (1.0 / 1.1), CDIF, Socrata, or DDI—including declarative loss/fidelity diagnostics and compatibility matrices—use [`dartfx-crosswalk`](https://github.com/DataArtifex/crosswalk-toolkit) (`dartfx-xwalk`). `dartfx-crosswalk` builds on `dartfx-fairschema` (keeping dependencies strictly acyclic) and delegates its `fairschema -> ddi-l` and `fairschema -> ddi-cdi` direct bridges to `dartfx-fairschema[ddi]`.
 
 ## Contributing
 
