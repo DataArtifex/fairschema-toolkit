@@ -28,9 +28,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ddi = ["dartfx-ddi"]
-qsv = ["dartfx-qsv"]
-all = ["dartfx-ddi", "dartfx-qsv"]
+ddi = ["dartfx-ddi @ git+https://github.com/DataArtifex/ddi-toolkit.git"]
+qsv = ["dartfx-qsv @ git+https://github.com/DataArtifex/qsv-toolkit.git"]
+all = [
+  "dartfx-ddi @ git+https://github.com/DataArtifex/ddi-toolkit.git",
+  "dartfx-qsv @ git+https://github.com/DataArtifex/qsv-toolkit.git",
+]
 
 [project.scripts]
 dartfx-fairschema = "dartfx.fairschema.cli:app"
@@ -52,6 +55,8 @@ path = "src/dartfx/fairschema/__about__.py"
 [dependency-groups]
 dev = [
   "coverage[toml]>=7.0.0",
+  "dartfx-ddi @ git+https://github.com/DataArtifex/ddi-toolkit.git",
+  "dartfx-qsv @ git+https://github.com/DataArtifex/qsv-toolkit.git",
   "pre-commit>=4.0.0",
   "pyrefly>=1.0.0",
   "pytest>=9",
