@@ -543,8 +543,9 @@ def schema_to_lifecycle_document(
             question_texts=q_texts,
             interviewer_instructions=q_instrs,
         )
-        questions.append(q_obj)
-        question_by_key[def_key] = q_obj
+        if q_obj is not None:
+            questions.append(q_obj)
+            question_by_key[def_key] = q_obj
 
     # 2. Load sidecar statistics & frequencies if available
     stats_by_var, freqs_by_var = _load_sidecar_stats_and_freqs(schema, source_path, options, ddi_models, warnings)
