@@ -177,3 +177,7 @@ For multi-specification conversions between `.fair.json` and DCAT, MLCommons Cro
 ## Contributing
 
 Contributions are welcome! Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines and information on how to get started.
+
+## Unified `ValidationReport` Entry Point
+
+`validate_fairschema(data, *, profile="recommended", strict=False, include_profile=True, max_issues=200)` executes Level 1 (JSON Schema + strict `fair:` dialect + `$ref` pointers) and Level 2 (YAML QA profile) checks and returns a shared `dartfx.utils.validation.ValidationReport` (JSON / Markdown).

@@ -292,3 +292,27 @@ def test_export_crosswalk_readiness_profiles(tmp_path: Path) -> None:
     res_cli = runner.invoke(app, ["qa", str(schema_path), "--profile", "ddi-l"])
     assert res_cli.exit_code == 0, res_cli.stdout + res_cli.stderr
     assert "ddi-l" in res_cli.stdout
+
+
+def test_validate_fairschema_unified_report() -> None:
+    from dartfx.fairschema.qa import validate_fairschema
+    from dartfx.utils.validation import ValidationReport
+
+    report = validate_fairschema(_rich_fair_schema(), profile="recommended")
+    assert isinstance(report, ValidationReport)
+    assert report.spec == "fairschema@1.0"
+    assert report.profile == "recommended"
+    assert report.summary.valid is True
+    assert report.summary.score is not None
+    assert report.summary.grade in {"A", "B", "C", "D", "F"}
+    assert "Validation Report" in report.to_markdown()
+
+    # Schema-only mode skips profile rules
+    schema_only = validate_fairschema(_rich_fair_schema(), include_profile=False)
+    assert schema_only.summary.profile_conforms is None
+    assert schema_only.summary.score is None
+
+    # Invalid JSON string fails Level 1
+    bad = validate_fairschema("{not valid json")
+    assert bad.summary.valid is False
+    assert bad.summary.errors_count == 1

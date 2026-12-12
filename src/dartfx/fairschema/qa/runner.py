@@ -828,3 +828,173 @@ def evaluate_fair_schema(
         pointer_errors=pointer_errors,
         quality=quality,
     )
+
+
+def validate_fairschema(
+    data: DatasetSchema | SchemaNode | dict[str, Any] | str | Path,
+    *,
+    profile: ProfileDefinition | str | Path | None = "recommended",
+    strict: bool = False,
+    include_profile: bool = True,
+    max_issues: int = 200,
+) -> Any:
+    """Validate a FAIRSchema artifact and return a unified ``dartfx.utils.validation.ValidationReport``."""
+    import time
+
+    from dartfx.utils.validation import (
+        DimensionScore,
+        ValidationIssue,
+        ValidationLevel,
+        ValidationReport,
+        ValidationSeverity,
+        dimension_status_from_score,
+    )
+
+    t0 = time.perf_counter()
+    issues: list[ValidationIssue] = []
+    engines_run: list[str] = ["jsonschema"]
+
+    schema_obj: DatasetSchema | SchemaNode | dict[str, Any] | None = None
+    if isinstance(data, Path):
+        try:
+            schema_obj = json.loads(data.read_text(encoding="utf-8"))
+        except Exception as exc:
+            issues.append(
+                ValidationIssue(
+                    code="schema.parse_error",
+                    level=ValidationLevel.SCHEMA,
+                    severity=ValidationSeverity.ERROR,
+                    message=str(exc),
+                    location=str(data),
+                    engine="jsonschema",
+                )
+            )
+    elif isinstance(data, str):
+        stripped = data.lstrip()
+        if stripped.startswith("{"):
+            try:
+                schema_obj = json.loads(data)
+            except Exception as exc:
+                issues.append(
+                    ValidationIssue(
+                        code="schema.parse_error",
+                        level=ValidationLevel.SCHEMA,
+                        severity=ValidationSeverity.ERROR,
+                        message=str(exc),
+                        location="#",
+                        engine="jsonschema",
+                    )
+                )
+        else:
+            p = Path(data)
+            if p.is_file():
+                try:
+                    schema_obj = json.loads(p.read_text(encoding="utf-8"))
+                except Exception as exc:
+                    issues.append(
+                        ValidationIssue(
+                            code="schema.parse_error",
+                            level=ValidationLevel.SCHEMA,
+                            severity=ValidationSeverity.ERROR,
+                            message=str(exc),
+                            location=str(p),
+                            engine="jsonschema",
+                        )
+                    )
+            else:
+                issues.append(
+                    ValidationIssue(
+                        code="schema.parse_error",
+                        level=ValidationLevel.SCHEMA,
+                        severity=ValidationSeverity.ERROR,
+                        message=f"FAIRSchema file not found or invalid JSON: {data}",
+                        location=str(data),
+                        engine="jsonschema",
+                    )
+                )
+    else:
+        schema_obj = data
+
+    dimensions: dict[str, DimensionScore] = {}
+    score: float | None = None
+    grade: str | None = None
+    profile_id: str | None = None
+
+    if schema_obj is not None:
+        effective_profile = profile if include_profile else None
+        raw = evaluate_fair_schema(schema_obj, profile=effective_profile, strict=strict)
+
+        for msg in raw.schema_errors:
+            issues.append(
+                ValidationIssue(
+                    code="schema.invalid",
+                    level=ValidationLevel.SCHEMA,
+                    severity=ValidationSeverity.ERROR,
+                    message=msg,
+                    engine="jsonschema",
+                )
+            )
+        for msg in raw.strict_keyword_errors:
+            issues.append(
+                ValidationIssue(
+                    code="schema.strict_keyword",
+                    level=ValidationLevel.SCHEMA,
+                    severity=ValidationSeverity.ERROR,
+                    message=msg,
+                    engine="fairschema-dialect",
+                )
+            )
+        for msg in raw.pointer_errors:
+            issues.append(
+                ValidationIssue(
+                    code="schema.broken_pointer",
+                    level=ValidationLevel.SCHEMA,
+                    severity=ValidationSeverity.ERROR,
+                    message=msg,
+                    engine="fairschema-pointer",
+                )
+            )
+
+        if raw.quality is not None:
+            engines_run.append("profile-rule")
+            q = raw.quality
+            profile_id = q.profile_id
+            score = q.overall_score
+            grade = q.grade
+            for dim_key, dim in q.dimensions.items():
+                dimensions[dim_key] = DimensionScore(
+                    dimension=dim.dimension,
+                    label=dim.label,
+                    score=dim.score,
+                    status=dimension_status_from_score(dim.score),
+                    passed_checks=dim.passed_checks,
+                    total_checks=dim.total_checks,
+                )
+            for finding in q.findings:
+                issues.append(
+                    ValidationIssue(
+                        code=finding.rule_id,
+                        level=ValidationLevel.PROFILE,
+                        severity=ValidationSeverity(finding.severity.value),
+                        message=finding.message,
+                        location=finding.location,
+                        dimension=finding.dimension,
+                        remediation=finding.remediation,
+                        engine="profile-rule",
+                    )
+                )
+
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    return ValidationReport.from_issues(
+        spec="fairschema@1.0",
+        profile=profile_id,
+        issues=issues,
+        dimensions=dimensions,
+        strict=strict,
+        include_profile=include_profile,
+        score=score,
+        grade=grade,
+        max_issues=max_issues,
+        duration_ms=elapsed_ms,
+        metadata={"engines_run": engines_run, "strict": strict},
+    )

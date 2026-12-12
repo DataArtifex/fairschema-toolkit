@@ -22,6 +22,7 @@ from dartfx.fairschema.qa.runner import (
     harmonize_inline_codelists,
     list_builtin_qa_profiles,
     load_qa_profile,
+    validate_fairschema,
     validate_level1_schema,
 )
 
@@ -45,5 +46,6 @@ __all__ = [
     "harmonize_inline_codelists",
     "list_builtin_qa_profiles",
     "load_qa_profile",
+    "validate_fairschema",
     "validate_level1_schema",
 ]
