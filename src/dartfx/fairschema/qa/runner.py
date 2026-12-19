@@ -837,6 +837,7 @@ def validate_fairschema(
     strict: bool = False,
     include_profile: bool = True,
     max_issues: int = 200,
+    min_severity: str = "warning",
 ) -> Any:
     """Validate a FAIRSchema artifact and return a unified ``dartfx.utils.validation.ValidationReport``."""
     import time
@@ -995,6 +996,7 @@ def validate_fairschema(
         score=score,
         grade=grade,
         max_issues=max_issues,
+        min_severity=min_severity,
         duration_ms=elapsed_ms,
         metadata={"engines_run": engines_run, "strict": strict},
     )

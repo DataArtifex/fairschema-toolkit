@@ -106,16 +106,6 @@ rules:
     message: "Variable lacks semantic concept linkage ('fair:concept' or 'fair:conceptRef')."
     remediation: "Link a domain concept name or Wikidata/SKOS URI."
 
-  - id: dictionary.numeric_unit
-    dimension: data_dictionary
-    scope: property
-    target: "fair:measurementUnit|fair:measurementUnitRef|fair:unit"
-    rule: numeric_unit
-    when: numeric
-    severity: info
-    message: "Numeric variable lacks a measurement unit ('fair:measurementUnit' / 'Ref')."
-    remediation: "Specify a QUDT unit or unit string if the variable measures a physical/quantitative magnitude."
-
   - id: reuse.duplicate_inline_enums
     dimension: reuse_harmonization
     scope: schema
