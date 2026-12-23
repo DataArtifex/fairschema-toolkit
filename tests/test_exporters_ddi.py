@@ -395,21 +395,11 @@ def test_ddi_cdi_export_skos_native_and_cascade(tmp_path: Path) -> None:
     )
     resources_skos, report_skos = skos_exporter.to_cdi_resources(schema)
 
-    assert any(hasattr(r, "resource") and isinstance(r.resource, cdi_model.DataSet) for r in resources_skos.values())
-    assert any(
-        hasattr(r, "resource") and isinstance(r.resource, cdi_model.LogicalRecord) for r in resources_skos.values()
-    )
-    assert any(
-        hasattr(r, "resource") and isinstance(r.resource, cdi_model.DataStructure) for r in resources_skos.values()
-    )
-    assert any(
-        hasattr(r, "resource") and isinstance(r.resource, cdi_model.SubstantiveValueDomain)
-        for r in resources_skos.values()
-    )
-    assert any(
-        hasattr(r, "resource") and isinstance(r.resource, cdi_model.SentinelValueDomain)
-        for r in resources_skos.values()
-    )
+    assert any(isinstance(r, cdi_model.DataSet) for r in resources_skos.values())
+    assert any(isinstance(r, cdi_model.LogicalRecord) for r in resources_skos.values())
+    assert any(isinstance(r, cdi_model.DataStructure) for r in resources_skos.values())
+    assert any(isinstance(r, cdi_model.SubstantiveValueDomain) for r in resources_skos.values())
+    assert any(isinstance(r, cdi_model.SentinelValueDomain) for r in resources_skos.values())
     assert any(isinstance(r, skos.ConceptScheme) for r in resources_skos.values())
     assert any(isinstance(r, skos.Concept) for r in resources_skos.values())
 
@@ -417,31 +407,21 @@ def test_ddi_cdi_export_skos_native_and_cascade(tmp_path: Path) -> None:
     rep_vars = [
         r
         for r in resources_skos.values()
-        if hasattr(r, "resource")
-        and isinstance(r.resource, cdi_model.RepresentedVariable)
-        and not isinstance(r.resource, cdi_model.InstanceVariable)
+        if isinstance(r, cdi_model.RepresentedVariable) and not isinstance(r, cdi_model.InstanceVariable)
     ]
     conc_vars = [
         r
         for r in resources_skos.values()
-        if hasattr(r, "resource")
-        and isinstance(r.resource, cdi_model.ConceptualVariable)
-        and not isinstance(r.resource, cdi_model.RepresentedVariable)
+        if isinstance(r, cdi_model.ConceptualVariable) and not isinstance(r, cdi_model.RepresentedVariable)
     ]
-    var_rels = [
-        r
-        for r in resources_skos.values()
-        if hasattr(r, "resource") and isinstance(r.resource, cdi_model.VariableRelationship)
-    ]
+    var_rels = [r for r in resources_skos.values() if isinstance(r, cdi_model.VariableRelationship)]
     assert len(rep_vars) == 1
     assert len(conc_vars) == 1
     assert len(var_rels) == 2
 
     # Direct InstanceVariable enrichment
     inst_vars = {
-        r.resource.name[0].name: r.resource
-        for r in resources_skos.values()
-        if hasattr(r, "resource") and isinstance(r.resource, cdi_model.InstanceVariable) and r.resource.name
+        r.name[0].name: r for r in resources_skos.values() if isinstance(r, cdi_model.InstanceVariable) and r.name
     }
     assert set(inst_vars.keys()) == {"age", "employed"}
     assert inst_vars["age"].simpleUnitOfMeasure == "Years"
@@ -469,10 +449,8 @@ def test_ddi_cdi_export_skos_native_and_cascade(tmp_path: Path) -> None:
     )
     native_exporter = DdiCdiExporter(native_opts)
     resources_native, _ = native_exporter.to_cdi_resources(schema)
-    assert any(hasattr(r, "resource") and isinstance(r.resource, cdi_model.CodeList) for r in resources_native.values())
-    assert any(
-        hasattr(r, "resource") and isinstance(r.resource, cdi_model.CategorySet) for r in resources_native.values()
-    )
+    assert any(isinstance(r, cdi_model.CodeList) for r in resources_native.values())
+    assert any(isinstance(r, cdi_model.CategorySet) for r in resources_native.values())
 
     jsonld_str, _ = export_schema(schema, jsonld_path, native_opts)
     assert jsonld_path.is_file()

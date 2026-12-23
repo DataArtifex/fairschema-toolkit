@@ -78,15 +78,14 @@ def _resolve_node_and_unit_chain(
 
 
 def _find_instance_variable_by_name(resources: dict[str, Any], cdi_model: Any) -> dict[str, Any]:
-    """Index generated ``InstanceVariable`` assistants by their variable name."""
+    """Index generated ``InstanceVariable`` model objects by their variable name."""
     by_name: dict[str, Any] = {}
-    for assistant in resources.values():
-        res = getattr(assistant, "resource", None)
+    for res in resources.values():
         if not isinstance(res, cdi_model.InstanceVariable):
             continue
         names = getattr(res, "name", None) or []
         if names and getattr(names[0], "name", None):
-            by_name[str(names[0].name)] = assistant
+            by_name[str(names[0].name)] = res
     return by_name
 
 
@@ -137,13 +136,12 @@ class DdiCdiExporter(BaseExporter):
 
         # Enrich DataSet name and schema.$id identifier when present
         ds_title = _pick_first_str(schema.fair_label, default_lang) or schema.title
-        for assistant in resources.values():
-            res = getattr(assistant, "resource", None)
+        for res in resources.values():
             if isinstance(res, cdi_model.DataSet):
                 if ds_title:
-                    assistant.set_simple_name(ds_title)
+                    cdi_cls_assistant.set_simple_name(res, ds_title)
                 if _is_external_uri(schema.id):
-                    assistant.add_nonddi_identifier(str(schema.id), type="fair-schema-id")
+                    cdi_cls_assistant.add_nonddi_identifier(res, str(schema.id), type="fair-schema-id")
 
         inst_vars_by_name = _find_instance_variable_by_name(resources, cdi_model)
         defs = schema.defs or {}
@@ -166,7 +164,7 @@ class DdiCdiExporter(BaseExporter):
             if cache_key in unit_cache:
                 return unit_cache[cache_key]
             suffix = f"{kind_tag}_{sanitize_identifier(label or ref_uri or 'unit')}"
-            unit_assistant = cdi_cls_assistant.factory(
+            unit_res = cdi_cls_assistant.factory(
                 target_cls,
                 id_prefix=base_prefix,
                 id_suffix=suffix,
@@ -174,26 +172,25 @@ class DdiCdiExporter(BaseExporter):
                 non_ddi_id_type="fair-schema",
             )
             if label:
-                unit_assistant.set_simple_name(label)
-                unit_assistant.set_simple_display_label(label, language=default_lang)
+                cdi_cls_assistant.set_simple_name(unit_res, label)
+                cdi_cls_assistant.set_simple_display_label(unit_res, label, language=default_lang)
             if _is_external_uri(ref_uri):
-                unit_assistant.resource.sameAs = uri_ref_cls(str(ref_uri))
-            unit_uri = unit_assistant.get_uri()
+                unit_res.sameAs = uri_ref_cls(str(ref_uri))
+            unit_uri = cdi_cls_assistant.get_uri(unit_res)
             if unit_uri:
-                resources[str(unit_uri)] = unit_assistant
-            unit_cache[cache_key] = unit_assistant
-            return unit_assistant
+                resources[str(unit_uri)] = unit_res
+            unit_cache[cache_key] = unit_res
+            return unit_res
 
         root_pop_label = _pick_first_str(schema.fair_population, default_lang)
         root_univ_label = _pick_first_str(schema.fair_universe, default_lang)
         root_unit_label = _pick_first_str(schema.fair_unit_type, default_lang)
 
         for var_name, prop_node in _collect_leaf_properties(schema).items():
-            inst_assistant = inst_vars_by_name.get(var_name)
-            if inst_assistant is None:
+            inst_res = inst_vars_by_name.get(var_name)
+            if inst_res is None:
                 continue
-            inst_res = inst_assistant.resource
-            inst_uri = inst_assistant.get_uri()
+            inst_uri = cdi_cls_assistant.get_uri(inst_res)
 
             # 1. Direct InstanceVariable enrichment (UnitType / Universe / Population -> measures)
             prop_pop = _pick_first_str(prop_node.fair_population, default_lang)
@@ -244,8 +241,9 @@ class DdiCdiExporter(BaseExporter):
                     schema.fair_unit_type_ref,
                 )
 
-            if measure_entity is not None and measure_entity.get_uri():
-                inst_res.measures = uri_ref_cls(str(measure_entity.get_uri()))
+            measure_uri = cdi_cls_assistant.get_uri(measure_entity) if measure_entity is not None else None
+            if measure_uri:
+                inst_res.measures = uri_ref_cls(str(measure_uri))
 
             unit_str, concept_ref = _resolve_node_and_unit_chain(schema, prop_node, default_lang)
             if unit_str:
@@ -258,12 +256,12 @@ class DdiCdiExporter(BaseExporter):
             # 2. Explicit Variable Cascade (RepresentedVariable -> ConceptualVariable via VariableRelationship)
             rep_ref = prop_node.fair_represented_variable_ref
             conc_ref = prop_node.fair_conceptual_variable_ref
-            rep_assistant: Any | None = None
-            conc_assistant: Any | None = None
+            rep_res: Any | None = None
+            conc_res: Any | None = None
 
             if rep_ref:
                 if rep_ref in rep_var_cache:
-                    rep_assistant = rep_var_cache[rep_ref]
+                    rep_res = rep_var_cache[rep_ref]
                 else:
                     rep_key = _def_key_from_ref(rep_ref)
                     rep_node = defs.get(rep_key) if rep_key else None
@@ -272,20 +270,20 @@ class DdiCdiExporter(BaseExporter):
                         if rep_node is not None
                         else None
                     ) or (rep_key or f"{var_name}_represented")
-                    rep_assistant = cdi_cls_assistant.factory(
+                    rep_res = cdi_cls_assistant.factory(
                         cdi_model.RepresentedVariable,
                         id_prefix=base_prefix,
                         id_suffix=sanitize_identifier(rep_key or var_name),
                         non_ddi_id=rep_ref,
                         non_ddi_id_type="fair-represented-ref",
                     )
-                    rep_assistant.set_simple_name(rep_label)
-                    rep_assistant.set_simple_display_label(rep_label, language=default_lang)
+                    cdi_cls_assistant.set_simple_name(rep_res, rep_label)
+                    cdi_cls_assistant.set_simple_display_label(rep_res, rep_label, language=default_lang)
 
                     if rep_node is not None:
                         rep_unit = _pick_first_str(rep_node.fair_measurement_unit, default_lang)
                         if rep_unit:
-                            rep_assistant.resource.simpleUnitOfMeasure = rep_unit
+                            rep_res.simpleUnitOfMeasure = rep_unit
                         rep_univ = _pick_first_str(rep_node.fair_universe, default_lang)
                         rep_univ_entity = _get_or_create_unit_entity(
                             cdi_model.Universe,
@@ -293,20 +291,23 @@ class DdiCdiExporter(BaseExporter):
                             rep_univ,
                             rep_node.fair_universe_ref,
                         )
-                        if rep_univ_entity is not None and rep_univ_entity.get_uri():
-                            rep_assistant.resource.measures = uri_ref_cls(str(rep_univ_entity.get_uri()))
+                        rep_univ_uri = (
+                            cdi_cls_assistant.get_uri(rep_univ_entity) if rep_univ_entity is not None else None
+                        )
+                        if rep_univ_uri:
+                            rep_res.measures = uri_ref_cls(str(rep_univ_uri))
                         if _is_external_uri(rep_node.fair_concept_ref):
-                            rep_assistant.resource.uses_Concept = [uri_ref_cls(str(rep_node.fair_concept_ref))]
+                            rep_res.uses_Concept = [uri_ref_cls(str(rep_node.fair_concept_ref))]
                         if conc_ref is None and rep_node.fair_conceptual_variable_ref:
                             conc_ref = rep_node.fair_conceptual_variable_ref
 
                     if _is_external_uri(rep_ref):
-                        rep_assistant.resource.sameAs = uri_ref_cls(str(rep_ref))
+                        rep_res.sameAs = uri_ref_cls(str(rep_ref))
 
-                    rep_uri = rep_assistant.get_uri()
+                    rep_uri = cdi_cls_assistant.get_uri(rep_res)
                     if rep_uri:
-                        resources[str(rep_uri)] = rep_assistant
-                    rep_var_cache[rep_ref] = rep_assistant
+                        resources[str(rep_uri)] = rep_res
+                    rep_var_cache[rep_ref] = rep_res
             elif conc_ref is None:
                 # Check if a referenced #/$defs node has fair_conceptual_variable_ref
                 for candidate in [prop_node.ref, *(s.ref for s in prop_node.all_of or [])]:
@@ -317,7 +318,7 @@ class DdiCdiExporter(BaseExporter):
 
             if conc_ref:
                 if conc_ref in conc_var_cache:
-                    conc_assistant = conc_var_cache[conc_ref]
+                    conc_res = conc_var_cache[conc_ref]
                 else:
                     conc_key = _def_key_from_ref(conc_ref)
                     conc_node = defs.get(conc_key) if conc_key else None
@@ -326,19 +327,19 @@ class DdiCdiExporter(BaseExporter):
                         if conc_node is not None
                         else None
                     ) or (conc_key or f"{var_name}_conceptual")
-                    conc_assistant = cdi_cls_assistant.factory(
+                    conc_res = cdi_cls_assistant.factory(
                         cdi_model.ConceptualVariable,
                         id_prefix=base_prefix,
                         id_suffix=sanitize_identifier(conc_key or var_name),
                         non_ddi_id=conc_ref,
                         non_ddi_id_type="fair-conceptual-ref",
                     )
-                    conc_assistant.set_simple_name(conc_label)
-                    conc_assistant.set_simple_display_label(conc_label, language=default_lang)
+                    cdi_cls_assistant.set_simple_name(conc_res, conc_label)
+                    cdi_cls_assistant.set_simple_display_label(conc_res, conc_label, language=default_lang)
 
                     if conc_node is not None:
                         if _is_external_uri(conc_node.fair_concept_ref):
-                            conc_assistant.resource.uses_Concept = [uri_ref_cls(str(conc_node.fair_concept_ref))]
+                            conc_res.uses_Concept = [uri_ref_cls(str(conc_node.fair_concept_ref))]
                         conc_ut = _pick_first_str(conc_node.fair_unit_type, default_lang)
                         conc_ut_entity = _get_or_create_unit_entity(
                             cdi_model.UnitType,
@@ -346,39 +347,42 @@ class DdiCdiExporter(BaseExporter):
                             conc_ut,
                             conc_node.fair_unit_type_ref,
                         )
-                        if conc_ut_entity is not None and conc_ut_entity.get_uri():
-                            conc_assistant.resource.measures = uri_ref_cls(str(conc_ut_entity.get_uri()))
+                        conc_ut_uri = cdi_cls_assistant.get_uri(conc_ut_entity) if conc_ut_entity is not None else None
+                        if conc_ut_uri:
+                            conc_res.measures = uri_ref_cls(str(conc_ut_uri))
 
                     if _is_external_uri(conc_ref):
-                        conc_assistant.resource.sameAs = uri_ref_cls(str(conc_ref))
+                        conc_res.sameAs = uri_ref_cls(str(conc_ref))
 
-                    conc_uri = conc_assistant.get_uri()
+                    conc_uri = cdi_cls_assistant.get_uri(conc_res)
                     if conc_uri:
-                        resources[str(conc_uri)] = conc_assistant
-                    conc_var_cache[conc_ref] = conc_assistant
+                        resources[str(conc_uri)] = conc_res
+                    conc_var_cache[conc_ref] = conc_res
 
             def _add_variable_relationship(src_uri: str, dst_uri: str) -> None:
                 nonlocal rel_counter
                 rel_counter += 1
-                rel_assistant = cdi_cls_assistant.factory(
+                rel_res = cdi_cls_assistant.factory(
                     cdi_model.VariableRelationship,
                     id_prefix=base_prefix,
                     id_suffix=f"rel_{rel_counter}",
                     hasSource=[uri_ref_cls(src_uri)],
                     hasTarget=[uri_ref_cls(dst_uri)],
                 )
-                rel_uri = rel_assistant.get_uri()
+                rel_uri = cdi_cls_assistant.get_uri(rel_res)
                 if rel_uri:
-                    resources[str(rel_uri)] = rel_assistant
+                    resources[str(rel_uri)] = rel_res
 
             # Link cascade levels using VariableRelationship
-            if inst_uri and rep_assistant is not None and rep_assistant.get_uri():
-                rep_uri_str = str(rep_assistant.get_uri())
+            rep_uri_val = cdi_cls_assistant.get_uri(rep_res) if rep_res is not None else None
+            conc_uri_val = cdi_cls_assistant.get_uri(conc_res) if conc_res is not None else None
+            if inst_uri and rep_uri_val:
+                rep_uri_str = str(rep_uri_val)
                 _add_variable_relationship(str(inst_uri), rep_uri_str)
-                if conc_assistant is not None and conc_assistant.get_uri():
-                    _add_variable_relationship(rep_uri_str, str(conc_assistant.get_uri()))
-            elif inst_uri and conc_assistant is not None and conc_assistant.get_uri():
-                _add_variable_relationship(str(inst_uri), str(conc_assistant.get_uri()))
+                if conc_uri_val:
+                    _add_variable_relationship(rep_uri_str, str(conc_uri_val))
+            elif inst_uri and conc_uri_val:
+                _add_variable_relationship(str(inst_uri), str(conc_uri_val))
 
         return resources, report
 
