@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -29,6 +28,7 @@ from dartfx.fairschema.exporters import (
 from dartfx.fairschema.models import DatasetSchema, SchemaNode
 from dartfx.fairschema.seeders import SeedingOptions, StatsExportFormat, seed_schema
 from dartfx.rdf.pydantic import skos
+from dartfx.utils import xml as ET
 
 runner = CliRunner()
 

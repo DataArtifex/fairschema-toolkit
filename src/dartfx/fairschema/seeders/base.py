@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 import uuid
-import xml.etree.ElementTree as ET
 from abc import ABC, abstractmethod
 from enum import StrEnum
 from pathlib import Path
@@ -15,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from dartfx.fairschema.models import DatasetSchema
 from dartfx.fairschema.schema import merge_schemas
+from dartfx.utils import xml as ET
 
 
 class MetadataFlavor(StrEnum):
@@ -288,7 +288,7 @@ def _peek_xml_flavor(xml_path: Path) -> MetadataFlavor:
             if "ddi-cdi" in ns_lower or "ddicdi" in ns_lower or "cdi" in local_lower:
                 return MetadataFlavor.DDI_CDI
             break
-    except ET.ParseError as exc:
+    except (ET.ParseError, ET.XMLSecurityError) as exc:
         raise ValueError(f"Failed to parse XML file '{xml_path}' for flavor detection: {exc}") from exc
 
     raise ValueError(f"Unrecognized XML metadata flavor in '{xml_path}'.")
