@@ -141,7 +141,7 @@ class DdiCdiExporter(BaseExporter):
                 if ds_title:
                     cdi_cls_assistant.set_simple_name(res, ds_title)
                 if _is_external_uri(schema.id):
-                    cdi_cls_assistant.add_nonddi_identifier(res, str(schema.id), type="fair-schema-id")
+                    cdi_cls_assistant.add_nonddi_identifier(res, str(schema.id), id_type="fair-schema-id")
 
         inst_vars_by_name = _find_instance_variable_by_name(resources, cdi_model)
         defs = schema.defs or {}
